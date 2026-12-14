@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Ngobrol</title>
+<meta name="description" content="Ngobrol — chat pribadi antar pengguna. Bisa di-install sebagai aplikasi (PWA).">
+<meta name="theme-color" content="#0b0e17">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icons/favicon-64.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ngobrol">
+<style>
+:root{
+  --bg:#0b0e17; --bg2:#0f1322; --panel:#161b2f; --panel2:#1c2340; --line:#273052;
+  --text:#e9ecf8; --muted:#8d95b8; --accent:#6d7cff; --bubble:#1d2440;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  background:var(--bg); color:var(--text); -webkit-font-smoothing:antialiased; overflow:hidden;
+}
+[hidden]{display:none!important}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:8px}
+button{font-family:inherit}
+.flex1{flex:1}
+
+/* ---------- Komponen dasar ---------- */
+.lbl{display:block;font-size:12.5px;color:var(--muted);margin:12px 0 6px;text-align:left}
+.inp{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px 14px;
+  color:var(--text);font:inherit;font-size:15px;outline:none;margin-bottom:10px}
+.inp:focus{border-color:rgba(109,124,255,.6)}
+textarea.inp{resize:vertical;min-height:44px}
+.btn{width:100%;padding:12px;border-radius:14px;border:none;cursor:pointer;font-weight:700;font-size:15px;
+  background:linear-gradient(135deg,#5b6cff,#8f5cff);color:#fff;margin-top:12px}
+.btn:active{transform:scale(.98)}
+.btn-ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.btn-danger{background:linear-gradient(135deg,#e5484d,#c62a2f)}
+.mini-btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:10px;padding:6px 10px;font-size:12px;cursor:pointer;white-space:nowrap}
+.mini-btn.mini-danger{border-color:rgba(239,68,68,.5);color:#f87171}
+.hr{border:none;border-top:1px solid var(--line);margin:18px 0}
+.sec{font-size:13.5px;margin:0 0 10px;font-weight:700}
+.role-chip{background:rgba(109,124,255,.22);color:#aab4ff;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600}
+.av{border-radius:50%;object-fit:cover;display:block;background:var(--panel2)}
+.av-fb{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;user-select:none}
+.av-40{width:40px;height:40px;font-size:15px}
+.av-48{width:48px;height:48px;font-size:18px}
+.av-72{width:72px;height:72px;font-size:26px}
+.ibtn{width:42px;height:42px;flex-shrink:0;border-radius:50%;border:none;background:none;color:var(--muted);
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px}
+.ibtn:hover{background:rgba(255,255,255,.06);color:var(--text)}
+
+/* ---------- Toast ---------- */
+#toasts{position:fixed;top:calc(12px + env(safe-area-inset-top));left:0;right:0;display:flex;flex-direction:column;
+  align-items:center;gap:8px;z-index:90;pointer-events:none}
+.toast{background:#2b3357;color:#fff;padding:10px 18px;border-radius:999px;font-size:13.5px;
+  box-shadow:0 6px 20px rgba(0,0,0,.4);opacity:0;transform:translateY(-8px);transition:.25s;max-width:88vw;text-align:center}
+.toast.show{opacity:1;transform:none}
+.toast-err{background:#b3261e}
+
+/* ---------- Auth ---------- */
+#authScreen{height:100dvh;display:flex;align-items:center;justify-content:center;padding:18px;overflow-y:auto;
+  background:radial-gradient(1100px 560px at 85% -10%,rgba(109,124,255,.20),transparent),radial-gradient(900px 500px at -10% 110%,rgba(168,85,247,.16),transparent),var(--bg)}
+.auth-card{width:min(400px,100%);background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:28px 24px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.auth-logo{display:flex;justify-content:center;margin-bottom:12px}
+.auth-card h1{margin:0;text-align:center;font-size:24px;letter-spacing:.3px}
+.auth-sub{margin:6px 0 10px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.5}
+.auth-note{font-size:12px;color:var(--muted);text-align:center;margin-top:10px;line-height:1.5}
+.db-error{font-size:13.5px;color:#ffb4a9;background:rgba(229,72,77,.1);border:1px solid rgba(229,72,77,.35);
+  border-radius:14px;padding:14px;line-height:1.6;text-align:left;white-space:pre-wrap}
+.db-steps{margin:10px 0 0;padding-left:18px;color:var(--muted);font-size:13px;line-height:1.7;text-align:left}
+
+/* ---------- Layout utama ---------- */
+#mainScreen{display:flex;height:100dvh;overflow:hidden}
+#sidebar{flex:1 1 100%;min-width:0;display:flex;flex-direction:column;background:var(--bg2);border-right:1px solid var(--line)}
+#chatPane{flex:1;min-width:0;display:none;flex-direction:column;background:var(--bg)}
+body.in-chat #sidebar{display:none}
+body.in-chat #chatPane{display:flex}
+@media(min-width:860px){
+  #sidebar{flex:0 0 360px}
+  #chatPane{display:flex}
+  body.in-chat #sidebar{display:flex}
+  #backBtn{display:none!important}
+}
+
+/* Sidebar */
+.sb-head{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+  background:var(--panel);border-bottom:1px solid var(--line)}
+.av-btn{border:none;background:none;padding:0;cursor:pointer;border-radius:50%}
+.sb-title{font-weight:800;font-size:17px}
+.sb-user{font-size:12px;color:var(--muted)}
+.sb-search{padding:10px 12px 4px}
+.sb-scroll{flex:1;overflow-y:auto;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+.list-title{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.09em;padding:14px 16px 6px;font-weight:700}
+.conv-item{display:flex;gap:12px;align-items:center;padding:10px 14px;cursor:pointer}
+.conv-item:hover{background:rgba(255,255,255,.04)}
+.conv-item.active{background:rgba(109,124,255,.14)}
+.conv-mid{flex:1;min-width:0}
+.conv-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.conv-name{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv-time{font-size:11px;color:var(--muted);flex-shrink:0}
+.conv-bottom{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px}
+.conv-prev{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.badge{background:var(--accent);color:#fff;border-radius:999px;min-width:20px;height:20px;display:inline-flex;
+  align-items:center;justify-content:center;font-size:11px;font-weight:700;padding:0 6px;flex-shrink:0}
+.empty{padding:26px 18px;color:var(--muted);text-align:center;font-size:13px;line-height:1.7}
+.loading{padding:24px;text-align:center;color:var(--muted);font-size:13px}
+
+/* Chat pane */
+.chat-head{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;
+  background:var(--panel);border-bottom:1px solid var(--line);min-height:56px}
+#backBtn{display:inline-flex}
+.peer-info{min-width:0}
+.peer-name{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.peer-sub{font-size:12px;color:var(--muted)}
+#chatEmpty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--muted);font-size:14px;text-align:center;padding:20px}
+#msgScroll{flex:1;overflow-y:auto;padding:14px 12px 8px}
+.msg-row{display:flex;margin:1px 0}
+.msg-row.mine{justify-content:flex-end}
+.bubble{max-width:min(78%,520px);background:var(--bubble);border-radius:16px;padding:8px 12px 6px;box-shadow:0 1px 1px rgba(0,0,0,.2)}
+.mine .bubble{background:linear-gradient(135deg,#5566ff,#7d4dff);color:#fff}
+.msg-text{font-size:15px;line-height:1.45;white-space:pre-wrap;word-break:break-word;padding-bottom:2px}
+.msg-meta{font-size:10px;opacity:.65;text-align:right;margin-top:2px;user-select:none}
+.msg-img{display:block;max-width:min(320px,60vw);max-height:420px;border-radius:12px;cursor:zoom-in;margin-bottom:4px;background:rgba(0,0,0,.3)}
+.msg-video{display:block;max-width:min(340px,64vw);max-height:420px;border-radius:12px;margin-bottom:4px;background:#000}
+.day-sep{align-self:center;background:var(--panel2);color:var(--muted);font-size:11px;padding:4px 12px;border-radius:999px;margin:10px auto 6px;width:fit-content}
+
+/* Composer */
+#composerWrap{border-top:1px solid var(--line);background:var(--bg2);position:relative}
+#attachChip{display:flex;align-items:center;gap:10px;margin:10px 12px 0;padding:8px;background:var(--panel2);border:1px solid var(--line);border-radius:14px}
+.chip-thumb{width:44px;height:44px;border-radius:10px;object-fit:cover;background:var(--panel);flex-shrink:0}
+.chip-vid{display:flex;align-items:center;justify-content:center;font-size:22px}
+.chip-info{flex:1;min-width:0}
+.chip-name{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip-size{font-size:11px;color:var(--muted)}
+.chip-x{border:none;background:var(--panel);color:var(--text);width:30px;height:30px;border-radius:50%;cursor:pointer;flex-shrink:0}
+.attach-menu{position:absolute;bottom:70px;left:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  overflow:hidden;box-shadow:0 10px 34px rgba(0,0,0,.55);z-index:7;min-width:170px}
+.attach-menu button{display:block;width:100%;padding:13px 18px;background:none;border:none;color:var(--text);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.attach-menu button:hover{background:var(--panel2)}
+#emojiPanel{position:absolute;bottom:100%;left:0;right:0;height:min(300px,42dvh);background:var(--panel);
+  border-top:1px solid var(--line);z-index:6;display:flex;flex-direction:column;box-shadow:0 -10px 30px rgba(0,0,0,.4)}
+.emoji-tabs{display:flex;gap:2px;padding:8px 10px 0;overflow-x:auto}
+.emoji-tab{border:none;background:none;font-size:20px;padding:5px 9px;border-radius:10px;cursor:pointer;flex-shrink:0}
+.emoji-tab.on{background:var(--panel2)}
+.emoji-grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:2px;
+  padding:8px 10px calc(10px + env(safe-area-inset-bottom))}
+.emoji-grid button{font-size:24px;padding:6px 2px;background:none;border:none;border-radius:8px;cursor:pointer;line-height:1}
+.emoji-grid button:hover{background:var(--panel2)}
+.composer{display:flex;align-items:flex-end;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
+#msgInput{flex:1;resize:none;background:var(--panel2);border:1px solid var(--line);border-radius:20px;
+  padding:10px 16px;color:var(--text);font:inherit;font-size:15px;line-height:1.35;max-height:120px;outline:none;min-width:0}
+#msgInput:focus{border-color:rgba(109,124,255,.6)}
+.send-btn{width:42px;height:42px;flex-shrink:0;border:none;border-radius:50%;cursor:pointer;
+  background:linear-gradient(135deg,#5b6cff,#8f5cff);color:#fff;display:inline-flex;align-items:center;justify-content:center}
+.send-btn:disabled{opacity:.5;cursor:default}
+
+/* Modal */
+.modal-backdrop{position:fixed;inset:0;background:rgba(4,6,15,.66);display:flex;align-items:center;justify-content:center;z-index:60;padding:14px}
+.modal{background:var(--panel);border:1px solid var(--line);width:100%;max-width:440px;max-height:88dvh;overflow-y:auto;padding:20px;border-radius:20px}
+.modal-head{display:flex;align-items:center;justify-content:center;position:relative;margin-bottom:6px}
+.modal-head h2{margin:0;font-size:18px}
+.modal-head .modal-x{position:absolute;right:-6px;top:-4px}
+.confirm-text{font-size:15px;line-height:1.55;margin-bottom:6px}
+.confirm-btns{display:flex;gap:10px;margin-top:12px}
+.confirm-btns .btn{flex:1;margin-top:0}
+.prof-top{display:flex;align-items:center;gap:16px;margin:8px 0 4px}
+.prof-av-wrap{position:relative;flex-shrink:0}
+.prof-av-edit{position:absolute;bottom:-4px;right:-4px;width:28px;height:28px;border-radius:50%;border:none;background:var(--accent);color:#fff;cursor:pointer;font-size:13px}
+.prof-user{font-size:13px;color:var(--muted);line-height:1.7}
+.admin-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.admin-row:last-child{border-bottom:none}
+.adm-mid{flex:1;min-width:0}
+.adm-name{font-weight:600;font-size:14px}
+.adm-sub{font-size:12px;color:var(--muted)}
+.adm-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+
+/* Lightbox */
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.93);z-index:80;display:flex;align-items:center;justify-content:center}
+#lbContent img{max-width:94vw;max-height:88dvh;object-fit:contain;border-radius:8px}
+#lbContent video{max-width:94vw;max-height:88dvh}
+.lb-close{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;width:40px;height:40px;border-radius:50%;
+  border:none;background:rgba(255,255,255,.14);color:#fff;font-size:18px;cursor:pointer;z-index:81}
+</style>
+</head>
+<body>
+<div id="toasts"></div>
+
+<!-- ===== Layar Login / Setup ===== -->
+<div id="authScreen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#a855f7"/>
+        </linearGradient></defs>
+        <rect x="2" y="2" width="60" height="60" rx="17" fill="url(#lg)"/>
+        <rect x="13" y="17" width="38" height="26" rx="9" fill="#fff"/>
+        <path d="M20 41h13l-8 10z" fill="#fff"/>
+        <circle cx="23" cy="30" r="3" fill="#6366f1"/><circle cx="32" cy="30" r="3" fill="#6366f1"/><circle cx="41" cy="30" r="3" fill="#6366f1"/>
+      </svg>
+    </div>
+    <h1>Ngobrol</h1>
+    <p class="auth-sub" id="authSub">Chat pribadi antar pengguna</p>
+    <div id="authBody"></div>
+  </div>
+</div>
+
+<!-- ===== Layar Utama ===== -->
+<div id="mainScreen" hidden>
+  <aside id="sidebar">
+    <header class="sb-head">
+      <button id="myAvatarBtn" class="av-btn" title="Profil saya"></button>
+      <div class="flex1" style="min-width:0">
+        <div class="sb-title">Ngobrol</div>
+        <div class="sb-user" id="sbUserName"></div>
+      </div>
+      <button id="installBtn" class="ibtn" hidden title="Instal aplikasi">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 21h16"/></svg>
+      </button>
+    </header>
+    <div class="sb-search"><input id="searchBox" class="inp" style="margin:0" placeholder="Cari chat atau kontak…"></div>
+    <div class="sb-scroll">
+      <div class="list-title">Percakapan</div>
+      <div id="convList"></div>
+      <div id="newChatWrap" hidden>
+        <div class="list-title">Mulai chat baru</div>
+        <div id="userList"></div>
+      </div>
+    </div>
+  </aside>
+
+  <section id="chatPane">
+    <header class="chat-head">
+      <button id="backBtn" class="ibtn" title="Kembali">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div id="peerAv"></div>
+      <div class="peer-info flex1">
+        <div class="peer-name" id="peerName"></div>
+        <div class="peer-sub" id="peerSub"></div>
+      </div>
+    </header>
+    <div id="chatEmpty">
+      <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+        <rect x="2" y="2" width="60" height="60" rx="17" fill="none" stroke="var(--line)" stroke-width="2"/>
+        <rect x="15" y="20" width="34" height="22" rx="8" fill="var(--panel2)"/>
+        <path d="M20 40h11l-7 9z" fill="var(--panel2)"/>
+      </svg>
+      <div>Pilih percakapan di kiri<br>untuk mulai ngobrol</div>
+    </div>
+    <div id="msgScroll" hidden><div id="msgList"></div></div>
+    <div id="composerWrap" hidden>
+      <div id="attachChip" hidden></div>
+      <div id="attachMenu" class="attach-menu" hidden>
+        <button id="attachImgBtn">📷 &nbsp;Foto / Gambar</button>
+        <button id="attachVidBtn">🎬 &nbsp;Video</button>
+      </div>
+      <div id="emojiPanel" hidden></div>
+      <div class="composer">
+        <button id="emojiBtn" class="ibtn" title="Emoji">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8" stroke-linecap="round"/><circle cx="9" cy="10" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>
+        </button>
+        <button id="attachBtn" class="ibtn" title="Kirim gambar / video">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        </button>
+        <textarea id="msgInput" rows="1" placeholder="Tulis pesan…" maxlength="4000"></textarea>
+        <button id="sendBtn" class="send-btn" title="Kirim">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+        <input type="file" id="imgInput" accept="image/*" hidden>
+        <input type="file" id="vidInput" accept="video/*" hidden>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="modalRoot"></div>
+<div id="lightbox" class="lightbox" hidden>
+  <button id="lbClose" class="lb-close">✕</button>
+  <div id="lbContent"></div>
+</div>
+
+<script id="app-js">
+'use strict';
+
+/* ================= Util ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s)
+  .replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DAY = 86400000;
+const AV_COLORS = ['#6d7cff', '#9a5cff', '#ff7ab8', '#ffb45c', '#4fd1c5', '#60a5fa', '#f87171', '#a3e635'];
+const avColor = id => AV_COLORS[Math.abs(id || 0) % AV_COLORS.length];
+const initials = name => {
+  const p = String(name || '?').trim().split(/\s+/);
+  return (((p[0] || '')[0] || '?') + (p[1] ? p[1][0] : '')).toUpperCase();
+};
+function avatarHTML(u, cls) {
+  const name = (u && u.display_name) || '?';
+  const av = u && u.avatar_id
+    ? `<img class="av ${cls}" src="/api/media/${u.avatar_id}" alt="${esc(name)}" loading="lazy">`
+    : `<div class="av av-fb ${cls}" style="background:${avColor(u ? u.id : 0)}">${esc(initials(name))}</div>`;
+  return av;
+}
+const startOfDay = ts => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const fmtTime = ts => new Date(ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+function fmtDay(ts) {
+  const today = startOfDay(Date.now()), day = startOfDay(ts);
+  if (day === today) return 'Hari ini';
+  if (day === today - DAY) return 'Kemarin';
+  return new Date(ts).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+function fmtListTime(ts) {
+  if (!ts) return '';
+  const today = startOfDay(Date.now()), day = startOfDay(ts);
+  if (day === today) return fmtTime(ts);
+  if (day === today - DAY) return 'Kemarin';
+  return new Date(ts).toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: '2-digit' });
+}
+const fmtSize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+
+function toast(msg, isErr = false) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (isErr ? ' toast-err' : '');
+  t.textContent = msg;
+  $('#toasts').appendChild(t);
+  setTimeout(() => t.classList.add('show'), 10);
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 3400);
+}
+
+/* ================= Emoji ================= */
+const EMOJI = {
+  '😀': ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','😘','😗','😙','😚','😋','😛','😝','😜','🤪','🤨','🧐','🤓','😎','🥳','😏','😒','😞','😔','😟','😕','🙁','😣','😖','😫','😩','🥺','😢','😭','😤','😠','😡','🤬','🤯','😳','🥵','🥶','😱','😨','😰','😥','😓','🤗','🤔','🤭','🤫','🤥','😶','😐','😑','😬','🙄','😯','😦','😧','😮','😲','🥱','😴','🤤','😪','😵','🤐','🥴','🤢','🤮','🤧','😷','🤒','🤕','🤑','🤠','😈','🤡','👻','💀','👽','🤖','💩'],
+  '👋': ['👋','🤚','🖐','✋','🖖','👌','🤌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','👇','☝️','👍','👎','✊','👊','🤛','🤜','👏','🙌','👐','🤲','🤝','🙏','💪','🦾','✍️','💅','🤳','🙋','🙋‍♂️','🙆','🙅','🤦','🤷','💃','🕺','🧘','🚶','🏃','👶','🧒','👦','👧','👨','👩','🧑','👨‍🦱','👩‍🦱','👴','👵','👮','🕵️','👷','🧑‍⚕️','👨‍💻','👩‍💻','🎓','🤴','👸','🥷','🧙'],
+  '❤️': ['❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❣️','💕','💞','💓','💗','💖','💘','💝','💟','💌','✨','⭐','🌟','💫','⚡','🔥','💥','💯','🎉','🎊','🎁','🥂','🍾','🌈','☀️','🌙','⛄','🌸','🌺','🌻','🌹','🌷','🌼','💐','🍀','🍁','🌪️','🌊','✅','❌','❓','❗','⚠️','🚫','♻️','✔️','➕','➖','➗','✖️','💠','⭕','🆗','🆕','🆒','🆙','🆚','🔔','🔊','🔇','💬','💭','🗯️','🔗'],
+  '🐾': ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐔','🐧','🐦','🦆','🦅','🦉','🐺','🐴','🦄','🐝','🦋','🐌','🐞','🐢','🐍','🐙','🦑','🦀','🐡','🐠','🐟','🐬','🐳','🦈','🐊','🐘','🦒','🐪','🦙','🐐','🦌','🐕','🐩','🐈','🐓','🦃','🦜','🕊️','🦔','🐁','🦇','🦂','🦎','🌵','🌴','🌲','🌳','🍄','🌍','🌎','🌏','🌒','🌓','🌙','🌚','🌛','🌜','🌞'],
+  '🍕': ['🍏','🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🫐','🍈','🍒','🍑','🥭','🍍','🥥','🥝','🍅','🍆','🥑','🥦','🥬','🥒','🌶️','🌽','🥕','🧄','🧅','🥔','🍠','🥐','🍞','🥖','🥨','🧀','🥚','🍳','🧇','🥞','🥓','🍗','🍖','🌭','🍔','🍟','🍕','🥪','🌮','🌯','🥗','🍜','🍲','🍛','🍣','🍱','🥟','🍝','🍤','🍚','🍘','🍥','🥠','🍢','🍡','🍧','🍨','🍦','🍰','🎂','🍫','🍬','🍭','🍮','🍯','☕','🍵','🧋','🥤','🧃','🍺','🍻','🥟','🍷','🥃'],
+  '⚽': ['⚽','🏀','🏈','⚾','🎾','🏐','🏉','🎱','🏓','🏸','🥅','🏒','🏑','🏏','⛳','🏹','🎣','🥊','🥋','🎽','🛹','🛼','🏆','🥇','🥈','🥉','🎖️','🎫','🎪','🎭','🎨','🎬','🎤','🎧','🎼','🎹','🥁','🎷','🎺','🎸','🎻','🎲','♟️','🎯','🎳','🎮','🎰','🧩','🚴','🏊','🏋️','🤸','🤾','⛹️','🤺','⛷️','🏂','🪂','🏋️‍♂️','🧗','🐴','🏎️','🏍️'],
+  '🚗': ['🚗','🚕','🚙','🚌','🚎','🚓','🚑','🚒','🚐','🚚','🚛','🚜','🛴','🚲','🛵','🚨','🚔','🚍','🚖','🚡','🚠','🚟','🚃','🚋','🚞','🚝','🚄','🚅','🚈','🚂','✈️','🛫','🛬','🛩️','🚀','🛸','🚁','⛵','🚤','🛥️','🛳️','⛴️','🚢','⚓','🗺️','🧭','🏝️','🏔️','⛰️','🌋','🏜️','🏕️','⛺','🛤️','🛣️','🏗️','🏘️','🏙️','🌃','🏛️','🌉','🏮','💻','🖥️','⌨️','🖱️','💾','💿','📀','📱','📲','☎️','📞','📟','📠','📡','📺','📻','🎙️','⏰','⏳','⌚','🔋','🔌','💡','🔦','🕯️','🧯','🛢️','💸','💵','💰','💳','💎','⚖️','🔧','🔨','⚒️','🛠️','⛏️','🔩','⚙️','🧲','🔫','💣','🔪','🛡️','🚬','⚱️','🔮','📿','⚗️','🔭','🔬','🕳️','💊','💉','🌡️','🚽','🚰','🧻','🧼','🧽','🧴','🛎️','🔑','🗝️','🚪','🪑','🛋️','🛏️','🧸','🖼️','🛍️','🛒','🎈','🎀','📷','📸','📹','🎥','📼','🔍','🔎'],
+  '✨': ['ℹ️','🈯','🉐','awai','🔴','🟠','🟡','🟢','🔵','🟣','⚫','⚪','🟤','🔺','🔻','🔸','🔹','🔶','🔷','💠','🔘','⚪','⚫','🔟','🔢','🔣','🔤','🅰️','🆎','🆑','🆒','🆓','🆕','🆖','🅾️','🆗','🆙','🆚','🈁','🈂️','🔠','🔡','💠','ℹ️','⏩','⏪','⏫','⏬','🔼','🔽','➡️','⬅️','⬆️','⬇️','↗️','↘️','↙️','↖️','↕️','↔️','↪️','↩️','⤴️','⤵️','🔃','🔄','🔙','🔚','🔛','🔜','🔝','🔀','🔁','🔂','▶️','⏸️','⏹️','⏺️','⏏️','🎵','🎶','➰','➿','〽️','✔️','✳️','✴️','❇️','©️','®️','™️','℡️','‼️','⁉️','〰️','🔱','📛','🔰','🏳️','🏴','🏁','🚩','⚕️','♉','☰','¡','¿']
+};
+/* rapikan kategori simbol: buang nilai tidak-valid yang bisa lolos saat pengetikan */
+EMOJI['✨'] = EMOJI['✨'].filter(e => /\p{Extended_Pictographic}|\p{Emoji_Presentation}/u.test(e));
+
+/* ================= State & API ================= */
+const S = {
+  me: null, users: [], convs: [], active: null, msgs: [], lastId: 0,
+  attach: null, installEvt: null, pollTimer: null, sending: false, started: false,
+  isIOS: /iphone|ipad|ipod/i.test(navigator.userAgent),
+  limits: { image: 5 * 1024 * 1024, video: 12 * 1024 * 1024, message: 4000 },
+};
+
+async function api(path, opt = {}) {
+  let res;
+  try { res = await fetch('/api' + path, opt); }
+  catch (e) { throw new Error('Koneksi ke server bermasalah. Periksa internet kamu.'); }
+  let j = null;
+  try { j = await res.json(); } catch (e) { /* bukan JSON */ }
+  if (!res.ok) {
+    if (res.status === 401 && S.me) { location.reload(); }
+    const err = new Error((j && j.error) || ('HTTP ' + res.status));
+    err.status = res.status;
+    throw err;
+  }
+  return j;
+}
+const jsonReq = (m, d) => ({ method: m, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+
+/* ================= Boot & auth ================= */
+async function boot() {
+  try {
+    const b = await api('/bootstrap');
+    if (b.limits) S.limits = b.limits;
+    if (b.db_ok === false) return renderDbError(b.message);
+    if (b.need_setup) return renderSetup();
+    if (b.me) return enterApp(b.me);
+    renderLogin();
+  } catch (e) {
+    renderDbError('Tidak bisa terhubung ke server: ' + e.message);
+  }
+}
+
+function renderDbError(msg) {
+  $('#authSub').textContent = 'Perlu setting di server';
+  $('#authBody').innerHTML = `
+    <div class="db-error">${esc(msg)}</div>
+    <ul class="db-steps">
+      <li>Buka dashboard Cloudflare → <b>Workers &amp; Pages</b> → project ini → <b>Settings → Environment variables</b>.</li>
+      <li>Isi <b>TURSO_DATABASE_URL</b> dan <b>TURSO_AUTH_TOKEN</b> untuk Production (dan Preview).</li>
+      <li>Buat <b>deployment baru</b> (upload ulang) supaya environment variables aktif, lalu refresh halaman ini.</li>
+    </ul>`;
+}
+
+function renderSetup() {
+  $('#authSub').textContent = 'Akun pertama yang dibuat di sini otomatis menjadi admin';
+  $('#authBody').innerHTML = `
+    <form id="setupForm" autocomplete="off">
+      <label class="lbl">Nama tampilan</label>
+      <input id="suName" class="inp" maxlength="40" placeholder="mis. Andi" required>
+      <label class="lbl">Username</label>
+      <input id="suUser" class="inp" maxlength="24" placeholder="huruf kecil/angka, mis. andi" autocomplete="username" required>
+      <label class="lbl">Password</label>
+      <input id="suPass" class="inp" type="password" placeholder="minimal 6 karakter" autocomplete="new-password" required>
+      <label class="lbl">Ulangi password</label>
+      <input id="suPass2" class="inp" type="password" autocomplete="new-password" required>
+      <button class="btn" type="submit">Buat Akun Admin</button>
+      <p class="auth-note">User lain nanti ditambahkan lewat menu<br>Profil → Kelola Pengguna.</p>
+    </form>`;
+  $('#setupForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const pass = $('#suPass').value, pass2 = $('#suPass2').value;
+    if (pass !== pass2) return toast('Ulangi password tidak sama', true);
+    try {
+      const r = await api('/setup', jsonReq('POST', {
+        display_name: $('#suName').value, username: $('#suUser').value, password: pass,
+      }));
+      toast('Akun admin dibuat 🎉');
+      enterApp(r.me);
+    } catch (e) { toast(e.message, true); }
+  });
+}
+
+function renderLogin() {
+  $('#authSub').textContent = 'Masuk untuk mulai ngobrol';
+  $('#authBody').innerHTML = `
+    <form id="loginForm">
+      <label class="lbl">Username</label>
+      <input id="liUser" class="inp" autocomplete="username" required>
+      <label class="lbl">Password</label>
+      <input id="liPass" class="inp" type="password" autocomplete="current-password" required>
+      <button class="btn" type="submit">Masuk</button>
+    </form>`;
+  $('#loginForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    try {
+      const r = await api('/login', jsonReq('POST', {
+        username: $('#liUser').value, password: $('#liPass').value,
+      }));
+      enterApp(r.me);
+    } catch (e) { toast(e.message, true); }
+  });
+}
+
+/* ================= Masuk ke aplikasi ================= */
+function enterApp(me) {
+  S.me = me;
+  $('#authScreen').hidden = true;
+  $('#mainScreen').hidden = false;
+  $('#sbUserName').textContent = '@' + me.username;
+  renderMyAvatar();
+  bindStatic();
+  refresh().catch(e => toast(e.message, true));
+  startPolling();
+}
+
+function renderMyAvatar() { $('#myAvatarBtn').innerHTML = avatarHTML(S.me, 'av-40'); }
+
+function bindStatic() {
+  if (S.started) return;
+  S.started = true;
+
+  $('#searchBox').addEventListener('input', renderSidebar);
+  $('#myAvatarBtn').addEventListener('click', openSettings);
+  $('#installBtn').addEventListener('click', doInstall);
+
+  $('#backBtn').addEventListener('click', () => {
+    S.active = null;
+    document.body.classList.remove('in-chat');
+    $('#chatEmpty').hidden = false;
+    $('#msgScroll').hidden = true;
+    $('#composerWrap').hidden = true;
+    closeEmoji(); hideAttachMenu();
+    renderSidebar();
+  });
+
+  $('#sendBtn').addEventListener('click', send);
+  $('#msgInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+  });
+  $('#msgInput').addEventListener('input', autoGrow);
+
+  $('#emojiBtn').addEventListener('click', toggleEmoji);
+  $('#attachBtn').addEventListener('click', toggleAttachMenu);
+  $('#attachImgBtn').addEventListener('click', () => { hideAttachMenu(); $('#imgInput').click(); });
+  $('#attachVidBtn').addEventListener('click', () => { hideAttachMenu(); $('#vidInput').click(); });
+  $('#imgInput').addEventListener('change', e => { handleFiles(e.target.files[0], 'image'); e.target.value = ''; });
+  $('#vidInput').addEventListener('change', e => { handleFiles(e.target.files[0], 'video'); e.target.value = ''; });
+
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#attachMenu') && !e.target.closest('#attachBtn')) hideAttachMenu();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { closeModal(); closeLightbox(); closeEmoji(); hideAttachMenu(); }
+  });
+
+  // Delegasi klik modal: tombol ✕ & backdrop menutup modal (sekali bind, tahan re-render).
+  $('#modalRoot').addEventListener('click', e => {
+    if (e.target.closest('.modal-x') || e.target.classList.contains('modal-backdrop')) closeModal();
+  });
+
+  $('#lbClose').addEventListener('click', closeLightbox);
+  $('#lightbox').addEventListener('click', e => { if (e.target.id === 'lightbox') closeLightbox(); });
+
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollTick(); });
+
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    S.installEvt = e;
+    $('#installBtn').hidden = false;
+  });
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  }
+}
+
+function doInstall() {
+  if (!S.installEvt) return;
+  S.installEvt.prompt();
+  S.installEvt.userChoice.then(ch => {
+    if (ch && ch.outcome === 'accepted') toast('Aplikasi terinstal 🎉');
+    S.installEvt = null;
+    $('#installBtn').hidden = true;
+  }).catch(() => {});
+}
+
+/* ================= Sidebar ================= */
+async function refresh() {
+  const d = await api('/conversations');
+  S.users = d.users;
+  S.convs = d.convs;
+  renderSidebar();
+  updateTitle();
+}
+
+function renderSidebar() {
+  const q = $('#searchBox').value.trim().toLowerCase();
+  const match = u => !q || (u.display_name || '').toLowerCase().includes(q) || (u.username || '').includes(q);
+
+  const listEl = $('#convList');
+  listEl.innerHTML = '';
+  const convs = S.convs.filter(c => match(c.other));
+  if (!convs.length) {
+    listEl.innerHTML = `<div class="empty">${q ? 'Tidak ada hasil.' : 'Belum ada percakapan.<br>Pilih kontak di bagian \u201CMulai chat baru\u201D.'}</div>`;
+  }
+  convs.forEach(c => listEl.appendChild(convItem(c)));
+
+  const withConv = new Set(S.convs.map(c => c.other_id));
+  const others = S.users.filter(u => !withConv.has(u.id) && match(u));
+  const wrap = $('#newChatWrap'), ul = $('#userList');
+  if (others.length) {
+    wrap.hidden = false;
+    ul.innerHTML = '';
+    others.forEach(u => ul.appendChild(userItem(u)));
+  } else wrap.hidden = true;
+}
+
+function convItem(c) {
+  const row = document.createElement('div');
+  row.className = 'conv-item' + (S.active && S.active.conv_id === c.conv_id ? ' active' : '');
+  let prev;
+  if (c.last_media === 'image') prev = '📷 ' + esc(c.last_body || 'Foto');
+  else if (c.last_media === 'video') prev = '🎬 ' + esc(c.last_body || 'Video');
+  else prev = esc(c.last_body || 'Belum ada pesan');
+  row.innerHTML = `${avatarHTML(c.other, 'av-48')}
+    <div class="conv-mid">
+      <div class="conv-top"><span class="conv-name">${esc(c.other.display_name)}</span>
+      <span class="conv-time">${esc(fmtListTime(c.last_at))}</span></div>
+      <div class="conv-bottom"><span class="conv-prev">${prev}</span>
+      ${c.unread ? `<span class="badge">${c.unread > 99 ? '99+' : c.unread}</span>` : ''}</div>
+    </div>`;
+  row.addEventListener('click', () => openConv(c));
+  return row;
+}
+
+function userItem(u) {
+  const row = document.createElement('div');
+  row.className = 'conv-item';
+  row.innerHTML = `${avatarHTML(u, 'av-48')}
+    <div class="conv-mid">
+      <div class="conv-top"><span class="conv-name">${esc(u.display_name)}</span></div>
+      <div class="conv-bottom"><span class="conv-prev">@${esc(u.username)}</span></div>
+    </div>`;
+  row.addEventListener('click', () => startChatWith(u));
+  return row;
+}
+
+async function startChatWith(u) {
+  try {
+    const r = await api('/conversations', jsonReq('POST', { with_user_id: u.id }));
+    await refresh();
+    const c = S.convs.find(x => x.conv_id === r.conv_id);
+    openConv(c || { conv_id: r.conv_id, other_id: u.id, unread: 0, last_body: '', last_media: null, last_at: null, other: u });
+  } catch (e) { toast(e.message, true); }
+}
+
+function updateTitle() {
+  const total = S.convs.reduce((a, c) => a + (c.unread || 0), 0);
+  document.title = total ? `(${total}) Ngobrol` : 'Ngobrol';
+}
+
+/* ================= Chat ================= */
+function openConv(c) {
+  S.active = { conv_id: c.conv_id, other: c.other };
+  S.msgs = [];
+  S.lastId = 0;
+  clearAttach(); closeEmoji(); hideAttachMenu();
+  document.body.classList.add('in-chat');
+  $('#peerName').textContent = c.other.display_name;
+  $('#peerSub').textContent = c.other.username ? '@' + c.other.username : '';
+  $('#peerAv').innerHTML = avatarHTML(c.other, 'av-40');
+  $('#chatEmpty').hidden = true;
+  $('#msgScroll').hidden = false;
+  $('#composerWrap').hidden = false;
+  renderSidebar();
+  loadMessages();
+  if (window.innerWidth >= 860) $('#msgInput').focus();
+}
+
+async function loadMessages() {
+  try {
+    const d = await api(`/messages/${S.active.conv_id}?limit=60`);
+    if (!S.active || d.messages[0] && d.messages[0].conv_id !== S.active.conv_id) { /* ganti chat saat fetch */ }
+    if (!S.active) return;
+    S.msgs = d.messages;
+    S.lastId = S.msgs.length ? S.msgs[S.msgs.length - 1].id : 0;
+    renderMessages(true);
+    markRead();
+  } catch (e) { toast(e.message, true); }
+}
+
+function markRead() {
+  if (!S.active) return;
+  api('/read', jsonReq('POST', { conv_id: S.active.conv_id })).catch(() => {});
+  const c = S.convs.find(x => x.conv_id === S.active.conv_id);
+  if (c) c.unread = 0;
+}
+
+function renderMessages(scrollBottom = false) {
+  const list = $('#msgList');
+  list.innerHTML = '';
+  let lastDay = null;
+  const myId = S.me.id;
+  S.msgs.forEach(m => {
+    const day = startOfDay(m.created_at);
+    if (day !== lastDay) {
+      lastDay = day;
+      const sep = document.createElement('div');
+      sep.className = 'day-sep';
+      sep.textContent = fmtDay(m.created_at);
+      list.appendChild(sep);
+    }
+    list.appendChild(msgRow(m, m.sender_id === myId));
+  });
+  if (scrollBottom) $('#msgScroll').scrollTop = $('#msgScroll').scrollHeight;
+}
+
+function msgRow(m, mine) {
+  const row = document.createElement('div');
+  row.className = 'msg-row' + (mine ? ' mine' : '');
+  const b = document.createElement('div');
+  b.className = 'bubble';
+  if (m.media_type === 'image' && m.media_id) {
+    const img = new Image();
+    img.className = 'msg-img';
+    img.loading = 'lazy';
+    img.alt = 'Gambar';
+    img.src = '/api/media/' + m.media_id;
+    img.addEventListener('click', () => openLightbox('/api/media/' + m.media_id));
+    b.appendChild(img);
+  } else if (m.media_type === 'video' && m.media_id) {
+    const v = document.createElement('video');
+    v.className = 'msg-video';
+    v.src = '/api/media/' + m.media_id;
+    v.controls = true;
+    v.preload = 'metadata';
+    v.playsInline = true;
+    b.appendChild(v);
+  }
+  if (m.body && m.body.trim()) {
+    const t = document.createElement('div');
+    t.className = 'msg-text';
+    t.textContent = m.body;
+    b.appendChild(t);
+  }
+  const meta = document.createElement('div');
+  meta.className = 'msg-meta';
+  meta.textContent = fmtTime(m.created_at);
+  b.appendChild(meta);
+  row.appendChild(b);
+  return row;
+}
+
+const isNearBottom = () => {
+  const el = $('#msgScroll');
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 220;
+};
+
+function setSending(on) { $('#sendBtn').disabled = on; }
+
+async function send() {
+  if (!S.active || S.sending) return;
+  const input = $('#msgInput');
+  const text = input.value.trim();
+  if (!text && !S.attach) return;
+  if (text.length > S.limits.message) return toast('Pesan terlalu panjang (maks. ' + S.limits.message + ' karakter)', true);
+  S.sending = true; setSending(true);
+  try {
+    const fd = new FormData();
+    fd.append('to', String(S.active.other.id));
+    fd.append('body', text);
+    if (S.attach) fd.append('file', S.attach.file, S.attach.file.name || 'media');
+    const m = await api('/messages', { method: 'POST', body: fd });
+    S.msgs.push(m);
+    S.lastId = Math.max(S.lastId, m.id);
+    input.value = '';
+    autoGrow();
+    clearAttach();
+    renderMessages(true);
+    refresh().catch(() => {});
+  } catch (e) { toast(e.message, true); }
+  finally { S.sending = false; setSending(false); input.focus(); }
+}
+
+function autoGrow() {
+  const el = $('#msgInput');
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+/* ---------- Lampiran ---------- */
+async function handleFiles(f, kind) {
+  if (!f) return;
+  try {
+    if (kind === 'image') {
+      if (!f.type.startsWith('image/')) return toast('File bukan gambar', true);
+      if (f.size > S.limits.image) return toast('Gambar maks. ' + fmtSize(S.limits.image), true);
+      setAttach(await compressImage(f));
+    } else {
+      if (!f.type.startsWith('video/')) return toast('File bukan video', true);
+      if (f.size > S.limits.video) return toast('Video maks. ' + fmtSize(S.limits.video), true);
+      setAttach(f);
+    }
+  } catch (e) { toast('Gagal memproses file: ' + e.message, true); }
+}
+
+async function compressImage(file) {
+  if (file.size < 150 * 1024) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * scale));
+    const h = Math.max(1, Math.round(bmp.height * scale));
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    cv.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
+    if (blob && blob.size < file.size) {
+      const name = (file.name || 'foto').replace(/\.[^.]+$/, '') + '.jpg';
+      return new File([blob], name, { type: 'image/jpeg' });
+    }
+    return file;
+  } catch (e) { return file; }
+}
+
+function setAttach(f) {
+  clearAttach();
+  S.attach = { file: f };
+  const chip = $('#attachChip');
+  chip.hidden = false;
+  const isImg = f.type.startsWith('image/');
+  const url = isImg ? URL.createObjectURL(f) : null;
+  chip.innerHTML = `${isImg ? `<img class="chip-thumb" src="${url}" alt="">` : '<div class="chip-thumb chip-vid">🎬</div>'}
+    <div class="chip-info"><div class="chip-name">${esc(f.name || 'media')}</div>
+    <div class="chip-size">${fmtSize(f.size)}</div></div>
+    <button class="chip-x" title="Buang lampiran">✕</button>`;
+  chip.querySelector('.chip-x').addEventListener('click', clearAttach);
+}
+function clearAttach() { S.attach = null; $('#attachChip').hidden = true; }
+
+function toggleAttachMenu() { $('#attachMenu').hidden = !$('#attachMenu').hidden; }
+function hideAttachMenu() { $('#attachMenu').hidden = true; }
+
+/* ---------- Emoji ---------- */
+let emojiBuilt = false, emojiCat = 0;
+function buildEmojiPanel() {
+  if (emojiBuilt) return;
+  emojiBuilt = true;
+  const panel = $('#emojiPanel');
+  const cats = Object.keys(EMOJI);
+  panel.innerHTML = `<div class="emoji-tabs">${cats.map((c, i) =>
+    `<button class="emoji-tab${i === emojiCat ? ' on' : ''}" data-i="${i}">${c}</button>`).join('')}</div>
+    <div class="emoji-grid"></div>`;
+  const grid = panel.querySelector('.emoji-grid');
+  const tabs = panel.querySelector('.emoji-tabs');
+  const drawGrid = i => {
+    emojiCat = i;
+    grid.innerHTML = '';
+    EMOJI[cats[i]].forEach(ch => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = ch;
+      btn.addEventListener('click', () => insertEmoji(ch));
+      grid.appendChild(btn);
+    });
+    tabs.querySelectorAll('.emoji-tab').forEach((t, j) => t.classList.toggle('on', j === i));
+  };
+  tabs.addEventListener('click', e => {
+    const t = e.target.closest('.emoji-tab');
+    if (t) drawGrid(parseInt(t.dataset.i, 10));
+  });
+  drawGrid(emojiCat);
+}
+function toggleEmoji() {
+  const p = $('#emojiPanel');
+  if (p.hidden) { buildEmojiPanel(); p.hidden = false; }
+  else p.hidden = true;
+}
+function closeEmoji() { $('#emojiPanel').hidden = true; }
+function insertEmoji(ch) {
+  const el = $('#msgInput');
+  const s = el.selectionStart == null ? el.value.length : el.selectionStart;
+  const e2 = el.selectionEnd == null ? s : el.selectionEnd;
+  el.value = el.value.slice(0, s) + ch + el.value.slice(e2);
+  const pos = s + ch.length;
+  el.selectionStart = el.selectionEnd = pos;
+  el.focus();
+  autoGrow();
+}
+
+/* ================= Modal ================= */
+function openModal(html) {
+  $('#modalRoot').innerHTML = `<div class="modal-backdrop"><div class="modal">${html}</div></div>`;
+}
+function closeModal() { $('#modalRoot').innerHTML = ''; }
+
+function uiConfirm(text, okLabel = 'Ya, lanjut') {
+  return new Promise(res => {
+    openModal(`<div class="confirm-text">${esc(text)}</div>
+      <div class="confirm-btns">
+        <button class="btn btn-ghost" id="ucNo">Batal</button>
+        <button class="btn btn-danger" id="ucYes">${esc(okLabel)}</button>
+      </div>`);
+    $('#ucYes').addEventListener('click', () => { closeModal(); res(true); });
+    $('#ucNo').addEventListener('click', () => { closeModal(); res(false); });
+  });
+}
+
+function uiPrompt(text, placeholder = '') {
+  return new Promise(res => {
+    openModal(`<div class="confirm-text">${esc(text)}</div>
+      <input id="upInp" class="inp" placeholder="${esc(placeholder)}" autocomplete="off">
+      <div class="confirm-btns">
+        <button class="btn btn-ghost" id="upNo">Batal</button>
+        <button class="btn" id="upYes">Simpan</button>
+      </div>`);
+    const inp = $('#upInp');
+    inp.focus();
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#upYes').click(); }
+    });
+    $('#upYes').addEventListener('click', () => { const v = inp.value.trim(); closeModal(); res(v); });
+    $('#upNo').addEventListener('click', () => { closeModal(); res(null); });
+  });
+}
+
+/* ---------- Profil ---------- */
+function installRow() {
+  if (S.installEvt) return `<hr class="hr"><button id="pfInstall" class="btn btn-ghost">📲 Instal Aplikasi</button>`;
+  if (S.isIOS && !navigator.standalone) {
+    return `<hr class="hr"><p class="auth-note">iPhone/iPad: tekan tombol <b>Bagikan</b> di Safari,<br>lalu pilih \u201CAdd to Home Screen\u201D untuk instal.</p>`;
+  }
+  return '';
+}
+
+function openSettings() {
+  const m = S.me;
+  openModal(`
+    <div class="modal-head"><h2>Profil Saya</h2><button class="ibtn modal-x">✕</button></div>
+    <div class="prof-top">
+      <div class="prof-av-wrap">${avatarHTML(m, 'av-72')}<button id="avEdit" class="prof-av-edit" title="Ganti avatar">✏️</button></div>
+      <div class="prof-user">@${esc(m.username)}<br><span class="role-chip">${m.role === 'admin' ? 'Admin' : 'Anggota'}</span></div>
+    </div>
+    <label class="lbl">Nama tampilan</label>
+    <input id="pfName" class="inp" maxlength="40" value="${esc(m.display_name)}">
+    <label class="lbl">Bio</label>
+    <textarea id="pfBio" class="inp" rows="2" maxlength="160" placeholder="mis. Suka ngopi ☕">${esc(m.bio || '')}</textarea>
+    <button id="pfSave" class="btn">Simpan Profil</button>
+    <hr class="hr">
+    <h3 class="sec">Ubah Password</h3>
+    <input id="pfOld" class="inp" type="password" placeholder="Password lama" autocomplete="current-password">
+    <input id="pfNew" class="inp" type="password" placeholder="Password baru (min. 6 karakter)" autocomplete="new-password">
+    <button id="pfPass" class="btn btn-ghost">Ubah Password</button>
+    ${m.role === 'admin' ? '<hr class="hr"><button id="pfAdmin" class="btn btn-ghost">👥 Kelola Pengguna</button>' : ''}
+    ${installRow()}
+    <hr class="hr">
+    <button id="pfLogout" class="btn btn-danger">Keluar</button>
+    <input type="file" id="pfAvatarInput" accept="image/*" hidden>
+  `);
+
+  $('#avEdit').addEventListener('click', () => $('#pfAvatarInput').click());
+  $('#pfAvatarInput').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (!f.type.startsWith('image/')) return toast('Avatar harus berupa gambar', true);
+    if (f.size > S.limits.image) return toast('Gambar maks. ' + fmtSize(S.limits.image), true);
+    try {
+      const cf = await compressImage(f);
+      const fd = new FormData();
+      fd.append('file', cf, cf.name || 'avatar.jpg');
+      const r = await api('/me/avatar', { method: 'POST', body: fd });
+      S.me.avatar_id = r.avatar_id;
+      renderMyAvatar();
+      toast('Avatar diperbarui ✨');
+      openSettings();
+    } catch (err) { toast(err.message, true); }
+  });
+
+  $('#pfSave').addEventListener('click', async () => {
+    try {
+      const r = await api('/me', jsonReq('POST', {
+        display_name: $('#pfName').value, bio: $('#pfBio').value,
+      }));
+      S.me = r.me;
+      renderMyAvatar();
+      toast('Profil tersimpan');
+      openSettings();
+    } catch (e) { toast(e.message, true); }
+  });
+
+  $('#pfPass').addEventListener('click', async () => {
+    const oldP = $('#pfOld').value, newP = $('#pfNew').value;
+    if (!oldP || !newP) return toast('Isi password lama dan baru', true);
+    try {
+      await api('/me/password', jsonReq('POST', { current_password: oldP, new_password: newP }));
+      $('#pfOld').value = ''; $('#pfNew').value = '';
+      toast('Password berhasil diubah 🔒');
+    } catch (e) { toast(e.message, true); }
+  });
+
+  const adm = $('#pfAdmin');
+  if (adm) adm.addEventListener('click', openAdmin);
+
+  const ins = $('#pfInstall');
+  if (ins) ins.addEventListener('click', doInstall);
+
+  $('#pfLogout').addEventListener('click', async () => {
+    if (!await uiConfirm('Keluar dari Ngobrol?', 'Ya, keluar')) return;
+    try { await api('/logout', { method: 'POST' }); } catch (e) { /* abaikan */ }
+    location.reload();
+  });
+}
+
+/* ---------- Admin ---------- */
+function openAdmin() {
+  openModal(`
+    <div class="modal-head"><h2>Kelola Pengguna</h2><button class="ibtn modal-x">✕</button></div>
+    <div id="adminBody"><div class="loading">Memuat…</div></div>
+  `);
+  loadAdmin();
+}
+
+async function loadAdmin() {
+  try {
+    const d = await api('/admin/users');
+    const body = $('#adminBody');
+    if (!body) return;
+    body.innerHTML = `
+      <h3 class="sec">Tambah Pengguna</h3>
+      <input id="auName" class="inp" maxlength="40" placeholder="Nama tampilan">
+      <input id="auUser" class="inp" maxlength="24" placeholder="Username (huruf kecil/angka)">
+      <input id="auPass" class="inp" type="password" placeholder="Password (min. 6 karakter)" autocomplete="new-password">
+      <button id="auAdd" class="btn">+ Tambah Pengguna</button>
+      <hr class="hr">
+      <h3 class="sec">Daftar Pengguna</h3>
+      <div id="adminList"></div>`;
+    const listEl = $('#adminList');
+    d.users.forEach(u => {
+      const row = document.createElement('div');
+      row.className = 'admin-row';
+      row.innerHTML = `${avatarHTML(u, 'av-40')}
+        <div class="adm-mid">
+          <div class="adm-name">${esc(u.display_name)}${u.role === 'admin' ? ' <span class="role-chip">Admin</span>' : ''}</div>
+          <div class="adm-sub">@${esc(u.username)}</div>
+        </div>
+        <div class="adm-actions">
+          <button class="mini-btn" data-act="reset" data-id="${u.id}" data-name="${esc(u.username)}">Reset sandi</button>
+          ${u.id !== S.me.id ? `<button class="mini-btn mini-danger" data-act="del" data-id="${u.id}" data-name="${esc(u.username)}">Hapus</button>` : ''}
+        </div>`;
+      listEl.appendChild(row);
+    });
+    listEl.addEventListener('click', onAdminAction);
+
+    $('#auAdd').addEventListener('click', async () => {
+      try {
+        const r = await api('/admin/users', jsonReq('POST', {
+          display_name: $('#auName').value,
+          username: $('#auUser').value,
+          password: $('#auPass').value,
+        }));
+        toast('Pengguna @' + r.user.username + ' ditambahkan ✅');
+        $('#auName').value = ''; $('#auUser').value = ''; $('#auPass').value = '';
+        loadAdmin();
+        refresh().catch(() => {});
+      } catch (e) { toast(e.message, true); }
+    });
+  } catch (e) { toast(e.message, true); }
+}
+
+async function onAdminAction(e) {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const id = parseInt(btn.dataset.id, 10);
+  const name = btn.dataset.name;
+  if (btn.dataset.act === 'reset') {
+    const pwd = await uiPrompt('Password baru untuk @' + name + ':', 'min. 6 karakter');
+    if (!pwd) return;
+    if (pwd.length < 6) return toast('Password minimal 6 karakter', true);
+    try {
+      await api(`/admin/users/${id}/password`, jsonReq('POST', { password: pwd }));
+      toast('Sandi @' + name + ' direset 🔑 (user diminta login ulang)');
+    } catch (err) { toast(err.message, true); }
+  } else if (btn.dataset.act === 'del') {
+    if (!await uiConfirm('Hapus akun @' + name + '?\nUser ini tidak akan bisa login lagi.', 'Ya, hapus')) return;
+    try {
+      await api('/admin/users/' + id, { method: 'DELETE' });
+      toast('Akun @' + name + ' dihapus');
+      loadAdmin();
+      refresh().catch(() => {});
+    } catch (err) { toast(err.message, true); }
+  }
+}
+
+/* ================= Lightbox ================= */
+function openLightbox(src) {
+  $('#lbContent').innerHTML = `<img src="${esc(src)}" alt="">`;
+  $('#lightbox').hidden = false;
+}
+function closeLightbox() { $('#lightbox').hidden = true; $('#lbContent').innerHTML = ''; }
+
+/* ================= Polling ================= */
+function startPolling() {
+  if (S.pollTimer) return;
+  S.pollTimer = setInterval(pollTick, 3000);
+}
+
+async function pollTick() {
+  if (document.hidden || !S.me) return;
+  try {
+    const d = await api('/conversations');
+    S.users = d.users;
+    S.convs = d.convs;
+    renderSidebar();
+    updateTitle();
+    if (S.active) {
+      const c = S.convs.find(x => x.conv_id === S.active.conv_id);
+      if (c) {
+        S.active.other = c.other;
+        $('#peerName').textContent = c.other.display_name;
+        $('#peerSub').textContent = c.other.username ? '@' + c.other.username : '';
+        $('#peerAv').innerHTML = avatarHTML(c.other, 'av-40');
+      }
+      const d2 = await api(`/messages/${S.active.conv_id}?after=${S.lastId}&limit=200`);
+      if (!S.active) return;
+      if (d2.messages.length) {
+        S.msgs.push(...d2.messages);
+        S.lastId = d2.messages[d2.messages.length - 1].id;
+        renderMessages(isNearBottom());
+        markRead();
+      }
+    }
+  } catch (e) { /* polling diam-diam */ }
+}
+
+/* ================= Mulai ================= */
+boot();
+
+</script>
+</body>
+</html>

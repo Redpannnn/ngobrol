@@ -1,0 +1,17 @@
+{
+  "name": "Ngobrol — Chat Pribadi",
+  "short_name": "Ngobrol",
+  "description": "Chat pribadi antar pengguna dengan gambar, video, dan emoji. Bisa di-install sebagai aplikasi.",
+  "lang": "id",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0e17",
+  "theme_color": "#0b0e17",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
